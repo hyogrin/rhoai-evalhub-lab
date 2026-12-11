@@ -7,7 +7,7 @@ data:
     models:
       - type: main
         engine: openai
-        model: ${MODEL_NAME}
+        model: ${MODEL_ID}
         api_key_env_var: OPENAI_API_KEY
         parameters:
           base_url: "${LLM_BASE_URL}"

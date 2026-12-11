@@ -110,7 +110,7 @@ def run_accuracy_benchmarks(
             params["limit"] = limit
 
         req = JobSubmissionRequest(
-            name="pipeline-" + bm + "-" + model_name,
+            name="pipeline-" + bm + "-" + model_name.replace("/", "-"),
             description="Pipeline accuracy: " + bm,
             tags=["pipeline", "accuracy", model_name],
             model=model,
@@ -180,6 +180,7 @@ def run_performance_benchmark(
     model_name: str,
     experiment_name: str,
     results: Output[Dataset],
+    model_api_key: str = "",
 ):
     """Run GuideLLM throughput benchmark via EvalHub SDK."""
     import json
@@ -207,11 +208,16 @@ def run_performance_benchmark(
     if not guidellm_url.endswith("/v1"):
         guidellm_url += "/v1"
 
+    model = ModelConfig(url=guidellm_url, name=model_name)
+    if model_api_key:
+        from evalhub.models.api import ModelAuth
+        model.auth = ModelAuth(secret_ref=model_api_key)
+
     perf_request = JobSubmissionRequest(
-        name="pipeline-perf-" + model_name,
+        name="pipeline-perf-" + model_name.replace("/", "-"),
         description="GuideLLM throughput for " + model_name,
         tags=["pipeline", "performance", "guidellm", model_name],
-        model=ModelConfig(url=guidellm_url, name=model_name),
+        model=model,
         benchmarks=[
             BenchmarkConfig(
                 id="throughput",
@@ -473,7 +479,7 @@ def eval_pipeline(
         auth_token: OpenShift auth token (oc whoami -t)
         model_endpoint: Model inference endpoint URL
         namespace: OpenShift namespace (X-Tenant for EvalHub API)
-        model_name: Display name for the model
+        model_name: Exact served model ID used in inference requests
         model_api_key: K8s Secret name containing model API key (e.g. "model-api-key")
         provider_name: EvalHub provider name for Korean MCQ benchmarks
         experiment_name: MLflow experiment name for this run
@@ -508,6 +514,7 @@ def eval_pipeline(
         namespace=namespace,
         model_endpoint=model_endpoint,
         model_name=model_name,
+        model_api_key=model_api_key,
         experiment_name=experiment_name,
     )
     perf_task.after(setup_task)

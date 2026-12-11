@@ -41,8 +41,10 @@ This workshop supports two model deployment modes:
 
 | Mode                          | Description                                        | Config                                        |
 | ----------------------------- | -------------------------------------------------- | --------------------------------------------- |
-| **MaaS (Model-as-a-Service)** | External API endpoint (e.g., cloud-hosted model)   | `MODEL_ENDPOINT` + `MODEL_API_KEY` in `.env`  |
-| **KServe (Cluster-deployed)** | InferenceService on OpenShift AI with vLLM runtime | `MODEL_NAME` + `NAMESPACE` → auto-derived URL |
+| **MaaS (Model-as-a-Service)** | MaaS gateway with an OpenAI-compatible API | `MODEL_ID`, `MODEL_ENDPOINT`, and `MODEL_API_KEY` in `.env` |
+| **KServe (Cluster-deployed)** | InferenceService on OpenShift AI with vLLM runtime | `MODEL_ID` and `MODEL_ENDPOINT` in `.env` |
+
+Use the exact ID returned by the inference provider. For MaaS body-based routing, use the full publisher ID (for example, `publishers/model-project/models/my-model`) with the gateway base URL ending in `/v1`. Existing `.env` files can still use `MODEL_NAME` as a fallback when `MODEL_ID` is unset.
 
 
 Evaluated models include **GLM-53-Flash** (MaaS), **Gemma 4 12B**, **Qwen3.6-27B-FP8**, **EXAONE 4.0 32B**, and **Qwen3-14B**.
@@ -201,7 +203,7 @@ Two content-safety guardrail models were evaluated on Korean hate speech detecti
    cd rhoai-evalhub-lab
   ```
 2. Open `**0_setup/2_eval_hub_setup.ipynb**` and run **Step 0**:
-  - Edit the values in the cell (`NAMESPACE`, `MODEL_NAME`, `MODEL_ENDPOINT`, `MODEL_API_KEY`, `HF_TOKEN`, `HF_MODEL_ID`)
+  - Edit the values in the cell (`NAMESPACE`, `MODEL_ID`, `MODEL_ENDPOINT`, `MODEL_API_KEY`, `HF_TOKEN`, `HF_MODEL_ID`)
   - Run the cell — it creates `.env` and installs all dependencies
 3. Run notebooks in order:
   - `0_setup/1_LMEval_setup.ipynb` — One-time RBAC and secrets setup for EvalHub evaluation jobs

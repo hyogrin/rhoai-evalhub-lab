@@ -73,6 +73,10 @@ components:
           parameterType: STRING
         experiment_name:
           parameterType: STRING
+        model_api_key:
+          defaultValue: ''
+          isOptional: true
+          parameterType: STRING
         model_endpoint:
           parameterType: STRING
         model_name:
@@ -273,13 +277,14 @@ deploymentSpec:
           kobest_boolq\"]\n    job_ids = []\n\n    for bm in benchmarks:\n       \
           \ params = {\"temperature\": 0.0, \"max_tokens\": 1024}\n        if limit\
           \ > 0:\n            params[\"limit\"] = limit\n\n        req = JobSubmissionRequest(\n\
-          \            name=\"pipeline-\" + bm + \"-\" + model_name,\n           \
-          \ description=\"Pipeline accuracy: \" + bm,\n            tags=[\"pipeline\"\
-          , \"accuracy\", model_name],\n            model=model,\n            benchmarks=[\n\
-          \                BenchmarkConfig(\n                    id=bm,\n        \
-          \            provider_id=provider_id,\n                    parameters=params,\n\
-          \                )\n            ],\n            experiment=ExperimentConfig(name=experiment_name),\n\
-          \        )\n        job = client.jobs.submit(req)\n        job_ids.append((bm,\
+          \            name=\"pipeline-\" + bm + \"-\" + model_name.replace(\"/\"\
+          , \"-\"),\n            description=\"Pipeline accuracy: \" + bm,\n     \
+          \       tags=[\"pipeline\", \"accuracy\", model_name],\n            model=model,\n\
+          \            benchmarks=[\n                BenchmarkConfig(\n          \
+          \          id=bm,\n                    provider_id=provider_id,\n      \
+          \              parameters=params,\n                )\n            ],\n \
+          \           experiment=ExperimentConfig(name=experiment_name),\n       \
+          \ )\n        job = client.jobs.submit(req)\n        job_ids.append((bm,\
           \ job.id))\n        print(\"  [\" + bm + \"] submitted: \" + job.id)\n\n\
           \    print(str(len(job_ids)) + \" accuracy jobs submitted. Polling...\"\
           )\n\n    # Poll until all complete (max 45 min)\n    all_results = {}\n\
@@ -332,24 +337,27 @@ deploymentSpec:
         - "\nimport kfp\nfrom kfp import dsl\nfrom kfp.dsl import *\nfrom typing import\
           \ *\n\ndef run_performance_benchmark(\n    evalhub_url: str,\n    auth_token:\
           \ str,\n    namespace: str,\n    model_endpoint: str,\n    model_name: str,\n\
-          \    experiment_name: str,\n    results: Output[Dataset],\n):\n    \"\"\"\
-          Run GuideLLM throughput benchmark via EvalHub SDK.\"\"\"\n    import json\n\
-          \    import time\n\n    from evalhub import (\n        SyncEvalHubClient,\n\
-          \        ModelConfig,\n        BenchmarkConfig,\n        JobSubmissionRequest,\n\
-          \        ExperimentConfig,\n    )\n\n    client = SyncEvalHubClient(\n \
-          \       base_url=evalhub_url,\n        auth_token=auth_token,\n        insecure=True,\n\
-          \        tenant=namespace,\n    )\n\n    # GuideLLM needs /v1 base endpoint\n\
-          \    guidellm_url = model_endpoint.rstrip(\"/\")\n    for suffix in [\"\
-          /v1/completions\", \"/v1/chat/completions\"]:\n        guidellm_url = guidellm_url.replace(suffix,\
-          \ \"/v1\")\n    if not guidellm_url.endswith(\"/v1\"):\n        guidellm_url\
-          \ += \"/v1\"\n\n    perf_request = JobSubmissionRequest(\n        name=\"\
-          pipeline-perf-\" + model_name,\n        description=\"GuideLLM throughput\
-          \ for \" + model_name,\n        tags=[\"pipeline\", \"performance\", \"\
-          guidellm\", model_name],\n        model=ModelConfig(url=guidellm_url, name=model_name),\n\
-          \        benchmarks=[\n            BenchmarkConfig(\n                id=\"\
-          throughput\",\n                provider_id=\"guidellm\",\n             \
-          \   parameters={\n                    \"profile\": \"throughput\",\n   \
-          \                 \"max_seconds\": 180,\n                    \"max_requests\"\
+          \    experiment_name: str,\n    results: Output[Dataset],\n    model_api_key:\
+          \ str = \"\",\n):\n    \"\"\"Run GuideLLM throughput benchmark via EvalHub\
+          \ SDK.\"\"\"\n    import json\n    import time\n\n    from evalhub import\
+          \ (\n        SyncEvalHubClient,\n        ModelConfig,\n        BenchmarkConfig,\n\
+          \        JobSubmissionRequest,\n        ExperimentConfig,\n    )\n\n   \
+          \ client = SyncEvalHubClient(\n        base_url=evalhub_url,\n        auth_token=auth_token,\n\
+          \        insecure=True,\n        tenant=namespace,\n    )\n\n    # GuideLLM\
+          \ needs /v1 base endpoint\n    guidellm_url = model_endpoint.rstrip(\"/\"\
+          )\n    for suffix in [\"/v1/completions\", \"/v1/chat/completions\"]:\n\
+          \        guidellm_url = guidellm_url.replace(suffix, \"/v1\")\n    if not\
+          \ guidellm_url.endswith(\"/v1\"):\n        guidellm_url += \"/v1\"\n\n \
+          \   model = ModelConfig(url=guidellm_url, name=model_name)\n    if model_api_key:\n\
+          \        from evalhub.models.api import ModelAuth\n        model.auth =\
+          \ ModelAuth(secret_ref=model_api_key)\n\n    perf_request = JobSubmissionRequest(\n\
+          \        name=\"pipeline-perf-\" + model_name.replace(\"/\", \"-\"),\n \
+          \       description=\"GuideLLM throughput for \" + model_name,\n       \
+          \ tags=[\"pipeline\", \"performance\", \"guidellm\", model_name],\n    \
+          \    model=model,\n        benchmarks=[\n            BenchmarkConfig(\n\
+          \                id=\"throughput\",\n                provider_id=\"guidellm\"\
+          ,\n                parameters={\n                    \"profile\": \"throughput\"\
+          ,\n                    \"max_seconds\": 180,\n                    \"max_requests\"\
           : 50,\n                    \"data\": \"prompt_tokens=128,output_tokens=64\"\
           ,\n                    \"request_type\": \"chat_completions\",\n       \
           \         },\n            )\n        ],\n        experiment=ExperimentConfig(name=experiment_name),\n\
@@ -541,6 +549,8 @@ root:
               componentInputParameter: evalhub_url
             experiment_name:
               componentInputParameter: experiment_name
+            model_api_key:
+              componentInputParameter: model_api_key
             model_endpoint:
               componentInputParameter: model_endpoint
             model_name:
@@ -618,7 +628,7 @@ root:
         parameterType: STRING
       model_name:
         defaultValue: glm-53-flash
-        description: Display name for the model
+        description: Exact served model ID used in inference requests
         isOptional: true
         parameterType: STRING
       namespace:

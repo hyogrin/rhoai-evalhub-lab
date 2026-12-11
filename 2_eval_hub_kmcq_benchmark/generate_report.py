@@ -9,7 +9,7 @@ Usage:
     python generate_report.py --results-dir ../results --output report.html --title "My Eval Report"
 
 The script reads JSON result files from the results directory structure:
-    results/<model-name>/<job-name>.json
+    results/<model-directory>/<job-name>.json
 
 And produces a standalone HTML file with:
     - Summary table with accuracy scores per model/task
@@ -79,20 +79,17 @@ def load_results(results_dir: Path) -> dict:
         print(f"Error: Results directory not found: {results_dir}", file=sys.stderr)
         return all_results
 
-    for model_dir in sorted(results_dir.iterdir()):
-        if not model_dir.is_dir():
-            continue
-        model_name = model_dir.name
-        all_results[model_name] = {}
-
-        for json_file in sorted(model_dir.glob("*.json")):
-            try:
-                with open(json_file) as f:
-                    data = json.load(f)
-                task_name = json_file.stem
-                all_results[model_name][task_name] = data
-            except (json.JSONDecodeError, IOError) as e:
-                print(f"  Warning: Skipped {json_file}: {e}", file=sys.stderr)
+    legacy_files = sorted(results_dir.glob("publishers/*/models/**/*.json"))
+    for json_file in legacy_files + sorted(results_dir.glob("*/*.json")):
+        try:
+            with open(json_file) as f:
+                data = json.load(f)
+            model = data.get("model")
+            model_id = model.get("name") if isinstance(model, dict) else None
+            model_id = model_id or json_file.parent.relative_to(results_dir).as_posix()
+            all_results.setdefault(model_id, {})[json_file.stem] = data
+        except (json.JSONDecodeError, IOError) as e:
+            print(f"  Warning: Skipped {json_file}: {e}", file=sys.stderr)
 
     return all_results
 
